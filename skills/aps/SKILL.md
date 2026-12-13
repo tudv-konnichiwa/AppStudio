@@ -5,7 +5,7 @@ description: Run mobile project workflows with aps init, status, next, run, and 
 
 # AppStudio
 
-Resolve the installed path of this file and use Python 3.9+ to run its adjacent scripts/aps.py. Pass --workspace and, where needed, --project before the subcommand. Read [the workflow](references/workflow.md) and use the host keys codex, claude, and agy.
+Resolve the installed path of this file and use Python 3.9+ to run its adjacent scripts/aps.py. Pass --workspace and, where needed, --project before the subcommand. Use the workspace the user opened or specified, resolved to its real path. If policy blocks writing the Codex role files there, request the host's normal scoped approval or report the exact blocked path. A bootstrap in a different directory does not initialize the chosen workspace. Read [the workflow](references/workflow.md) and use the host keys codex, claude, and agy.
 
 - **init**: Bootstrap with init --host HOST. Ask for the app idea and project language, then require the user to choose Brief or Standard and MVP or Full agreed scope. Do not research or delegate before both choices. Create the project with init --host HOST --idea IDEA --language LANGUAGE --mode MODE --scope SCOPE, with optional --title and repeatable --platform. When a Codex session does not yet see installed roles, persist the intake before reopening the workspace.
 - **status**: Summarize the returned state in the project language. If several projects exist and no ID is specified, ask which project.

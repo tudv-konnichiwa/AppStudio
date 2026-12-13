@@ -283,6 +283,10 @@ def configure_code(args, project):
     coding = project["coding"].setdefault(args.platform, {})
     if coding.get("integration") and (coding["repo"], coding["integration"]) != (str(repo), args.integration):
         raise ValueError("This platform already has a pinned repository and integration. Resolve the migration explicitly.")
+    previous = coding.get("feature")
+    if previous and previous != feature.as_posix():
+        coding["previous_feature"] = previous
+        invalidate_platforms(project, [args.platform])
     coding.update(repo=str(repo), integration=args.integration, feature=feature.as_posix())
 
 
@@ -489,7 +493,8 @@ def command(args):
         configure_code(args, project)
     elif action == "record":
         record(args, project)
-        project.pop("draft", None)
+        if project.get("draft", {}).get("phase") == args.phase:
+            project.pop("draft")
     elif action == "update":
         project["draft"] = {"phase": args.phase, "change": args.change}
     elif action == "choices":

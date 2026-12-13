@@ -117,6 +117,27 @@ class WorkflowTest(unittest.TestCase):
         self.call("deps", 1, "--host", "claude", env=dict(env, PATH=str(tools)))
         self.assertFalse(self.call("status")["project"]["blockers"])
 
+    def test_unrelated_phase_record_preserves_draft(self):
+        self.init()
+        self.approve_brief()
+        self.call("update", 1, "Add tablet support")
+        self.call("record", 4, "--kind", "listing", "--artifact", "listing.md")
+        self.assertEqual(self.call("next")["phase"], 1)
+        self.assertEqual(self.call("status")["project"]["draft"]["change"], "Add tablet support")
+
+    def test_switching_feature_invalidates_only_target_platform(self):
+        self.init()
+        self.approve_brief()
+        self.call("design", "studio", "--wireframe", "wireframe.md")
+        self.call("record", 2, "--artifact", "studio-design.md", "--approved")
+        self.deliver()
+        self.call("configure-code", "--platform", "ios", "--repo", self.ios, "--integration", "claude",
+                  "--feature", "specs/002-toolbar")
+        project = self.call("status")["project"]
+        self.assertEqual(project["coding"]["ios"]["previous_feature"], "specs/001-reader")
+        self.assertTrue(project["coding"]["ios"]["stale"])
+        self.assertFalse(project["coding"]["android"]["stale"])
+
 
 if __name__ == "__main__":
     unittest.main()

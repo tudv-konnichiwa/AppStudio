@@ -33,3 +33,5 @@ State and documents live under `.appstudio/projects/<project-id>/` in the target
 ## Validate the plugin
 
 From the repository root run `claude plugin validate --strict .`, `agy plugin validate .`, and review the AppStudio entry with `codex plugin list` after adding the local marketplace. The Antigravity validator can report expected notices about manifests and contributor instructions belonging to other hosts. For a runtime smoke check, run `python3 -m unittest discover -s tests`.
+
+For a live smoke test, use a disposable workspace and start the skill through the host's chat command. The first invocation should ask for the idea, document language, planning mode, and release scope without starting discovery. Claude Code needs an authenticated CLI session. For Antigravity headless testing, allow only the exact AppStudio bootstrap command in the temporary session settings. If Codex protects the workspace's agent configuration, use the host's scoped approval for those files in that workspace.
