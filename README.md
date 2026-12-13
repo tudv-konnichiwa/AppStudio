@@ -58,6 +58,8 @@ Use `claude --plugin-dir /path/to/AppStudio`, add the checkout with `codex plugi
 
 AppStudio needs Python 3.9 or newer. Project skills are checked as needed. Missing external skills use the Skills CLI and the project's lockfile. Public discovery uses Agent Reach 1.6.2, installed from the upstream GitHub release with uv; its setup can affect your local tool profile. Coding uses GitHub Spec Kit in each native code repository. AppStudio uses existing Figma access or an export supplied by you.
 
+A missing required dependency pauses the phase before work starts. Install it and rerun the check, or explicitly ask to skip that named dependency for the current phase. AppStudio records the exception. Skipping a discovery question leaves the dependency check in effect.
+
 ## Commands
 
 Replace `aps` with the host-specific skill invocation shown above.
@@ -67,6 +69,8 @@ Replace `aps` with the host-specific skill invocation shown above.
 - **aps next** — resume the next applicable step or explain what is missing.
 - **aps run 1–5** — choose a phase explicitly when the required inputs are available.
 - **aps update 1–5 [change]** — reopen a phase as a draft and track downstream changes when a revision is approved.
+
+Both planning modes cover **Idea, Research, Validation, Counterargument, and Strategy**. Brief mode keeps the research focused and the write-up concise. Standard mode compares directions in more depth before asking you to select one.
 
 After wireframing, continue design in AppStudio or request a Markdown handoff for manual Figma design. For Figma, return the approved frame links with `aps update 2 <Figma URL>`. AppStudio checks the mapping before handing it to Spec Kit in iOS and Android. A coordinator can move between hosts while the coding integration stays pinned separately for each native repository.
 

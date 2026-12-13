@@ -2,11 +2,13 @@
 
 ## 1. Idea and strategy
 
-Delegate to product-discovery. Use Agent Reach to find alternatives and observed problems. Ask only material follow-up questions. If the user says skip, search that point again and label remaining assumptions. Never invent user observations.
+Run the dependency check before research, delegation, or drafting the brief. If Agent Reach is missing or unavailable, stop and ask the user to install it or authorize setup. Resume after a successful check, or after the user explicitly waives Agent Reach for this phase and you record and recheck the waiver. In the latter case disclose the waiver and evidence limitations in the brief.
 
-In Brief mode have product-strategist draft the direction and one-page brief for one approval. In Standard mode compare viable directions and evidence, wait for the user's choice, then ask Strategy to draft an expanded brief. MVP covers the flows needed to test a material assumption. Full scope includes all features approved for the first release.
+Delegate to product-discovery. Use Agent Reach to find alternatives and observed problems. Ask only material follow-up questions. When the user skips a discovery question, use the approved research route to look for evidence and label remaining assumptions. Never invent user observations.
 
-The brief includes the original idea, audience, problem, direction, scope, app UI language, acceptance criteria, success measure and evidence. Store it separately from draft changes. With explicit approval use record 1 --artifact BRIEF --approved --platforms ios android, selecting actual platforms. For a revision affecting just one platform, use --platform to preserve the other platform's approvals.
+Use the [Phase 1 brief template](phase-1-brief.md) in both planning modes. Keep all five sections: Idea, Research, Validation, Counterargument, and Strategy. In Brief mode, Discovery focuses on the evidence and assumptions most likely to change the decision. Strategy turns that work into one concise brief for a single approval. In Standard mode, compare viable directions and evidence, wait for the user's choice, then ask Strategy to draft an expanded brief. MVP covers the flows needed to test a material assumption. Full scope includes all features approved for the first release.
+
+Review the brief against the template before asking for approval. If research is inconclusive, say what remains unknown and make the next test actionable. If the strongest objection changes the recommendation, update Strategy accordingly. Store the brief separately from draft changes. With explicit approval and a passing dependency check, use record 1 --host HOST --artifact LOCAL_BRIEF_MD --approved --platforms ios android, selecting actual platforms. Keep the template's hidden heading markers when translating. For a revision affecting just one platform, use --platform to preserve the other platform's approvals.
 
 ## 2. Design
 
@@ -29,7 +31,7 @@ In the native repository, identify the exact Spec Kit feature directory. Use Spe
 
 Keep QA, listing and release separate. The growth-marketer creates app-marketing-context.md from the brief and drafts the launch and listing with app-launch and metadata-optimization. Record with record 4 --kind listing --artifact LISTING.
 
-Run qa-reviewer in a separate session from coding. Verify the exact build and acceptance criteria. Use existing tests, or Maestro for a needed UI end-to-end flow when there is no runner. A supplied external build is acceptable when its provenance and acceptance criteria are clear. Record passing QA with record 4 --kind qa --platform PLATFORM --build ID --artifact REPORT. Record failed tests in status.md and route code changes through Spec Kit.
+Run qa-reviewer in a separate session from coding. Verify the exact build and acceptance criteria. Use existing tests, or Maestro for a needed UI end-to-end flow when there is no runner. A supplied external build is acceptable when its provenance and acceptance criteria are clear. Check it with run 4 --role qa --platform PLATFORM --build ID. Record passing QA with record 4 --kind qa --platform PLATFORM --build ID --artifact REPORT. Record failed tests in status.md and route code changes through Spec Kit.
 
 The release-owner ties QA, listing, disclosures, rollout and rollback to the candidate. Check Google Play with play-policy-insights when relevant. Only after the user approves this exact candidate, use record 4 --kind release --platform PLATFORM --build ID --artifact RELEASE_PACKET --approved. Publishing requires explicit authorization. Record actual publication with record 4 --kind published --platform PLATFORM --build ID --artifact PUBLISHED_REFERENCE --approved.
 

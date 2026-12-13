@@ -37,6 +37,14 @@ RELEASE_SKILLS = {
     "listing": ("appstudio-launch", "app-launch", "metadata-optimization"),
     "release": ("appstudio-release",),
 }
+BRIEF_SECTIONS = {
+    "idea": ("idea", "ý tưởng"),
+    "research": ("research", "nghiên cứu"),
+    "validation": ("validation", "kiểm chứng", "xác thực"),
+    "counterargument": ("counterargument", "phản biện"),
+    "strategy": ("strategy", "chiến lược"),
+}
+BRIEF_HEADING = re.compile(r"^ {0,3}##[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
 
 
 def atomic_write(path, content):
@@ -113,7 +121,7 @@ def init(args):
         raise ValueError("No project identifier is available for this title.")
     project = {
         "schema": 1, "id": identifier, "title": title, "idea": args.idea, "language": args.language,
-        "mode": args.mode, "scope": args.scope, "platforms": sorted(set(args.platform)),
+        "mode": args.mode, "scope": args.scope, "host": args.host, "platforms": sorted(set(args.platform)),
         "phases": {str(number): {"state": "pending", "revision": 0} for number in range(1, 6)},
         "design": {"mode": None, "wireframe": None, "figma": {}, "approved": {}},
         "coding": {}, "qa": {}, "listing": None, "release": {}, "blockers": {},
@@ -188,8 +196,40 @@ def release_ready(project):
     return bool(platforms) and all(project["release"].get(p, {}).get("published") and not project["release"][p].get("stale") for p in platforms)
 
 
-def readiness(project, phase, platform=None):
+def release_readiness(project, role, platform, build):
+    if role == "listing":
+        if entry(project, 1)["state"] != "complete":
+            return {"state": "waiting", "reason": "An approved brief is required for the listing."}
+        return {"state": "ready"}
+    if role == "qa":
+        if build and not platform:
+            return {"state": "waiting", "reason": "Select a platform for the supplied build."}
+        targets = affected_platforms(project, platform)
+        for target in targets:
+            coding = project["coding"].get(target, {})
+            current = coding.get("build")
+            if not coding.get("stale") and ((not build and current) or (build and current in (None, build))):
+                return {"state": "ready"}
+        return {"state": "waiting", "reason": "QA requires a current build for the selected platform."}
+    targets = affected_platforms(project, platform)
+    if project["listing"] and any(
+        (qa := project["qa"].get(target, {})).get("build") and not qa.get("stale")
+        and (not build or qa["build"] == build)
+        for target in targets
+    ):
+        return {"state": "ready"}
+    return {"state": "waiting", "reason": "Release requires a listing and current QA for the candidate build."}
+
+
+def readiness(project, phase, platform=None, role=None, build=None):
     current = entry(project, phase)
+    if phase == 3:
+        targets = affected_platforms(project, platform)
+        pending_figma = sorted(set(targets) & set(project["design"].get("pending_figma", [])))
+        if pending_figma:
+            return {"state": "waiting", "reason": "Approve the updated Figma mapping for: " + ", ".join(pending_figma)}
+    if phase == 4 and role:
+        return release_readiness(project, role, platform, build)
     if current["state"] == "complete" and project.get("draft", {}).get("phase") != phase:
         return {"state": "complete"}
     if phase == 2:
@@ -198,7 +238,6 @@ def readiness(project, phase, platform=None):
         if project["design"]["mode"] == "figma" and current["state"] == "waiting":
             return {"state": "waiting", "reason": "An approved Figma design and frame mapping are required."}
     if phase == 3:
-        targets = affected_platforms(project, platform)
         if entry(project, 1)["state"] != "complete":
             return {"state": "waiting", "reason": "An approved brief is required."}
         if not targets:
@@ -213,11 +252,55 @@ def readiness(project, phase, platform=None):
     return {"state": "ready"}
 
 
-def dependency_blockers(project, phase):
+def dependency_contexts(project, phase, field, role=None, repo=None, host=None):
     return {
-        target: blockers for target, blockers in project["blockers"].items()
+        target: value for target, value in project.get(field, {}).items()
         if target.startswith(f"{phase}:")
+        and (not role or target.split(":", 3)[1] in (role, "all"))
+        and (not host or target.split(":", 3)[2] == host)
+        and (not repo or target.split(":", 3)[-1] == repo)
     }
+
+
+def phase_context(args, project, phase):
+    role = getattr(args, "role", None)
+    if phase == 4 and args.command == "record":
+        kind = getattr(args, "kind", None)
+        role = "release" if kind == "published" else kind
+    platform = getattr(args, "platform", None)
+    coding = project["coding"].get(platform, {}) if phase == 3 else {}
+    host = coding.get("integration") or getattr(args, "host", None)
+    if not host:
+        host = project.get("preflight_hosts", {}).get(str(phase)) or project.get("host")
+    return role, coding.get("repo"), host
+
+
+def dependency_gate(args, project, phase, check):
+    role, repo, host = phase_context(args, project, phase)
+    blockers = dependency_contexts(project, phase, "blockers", role, repo, host)
+    if check["state"] != "complete":
+        if blockers:
+            check = {"state": "blocked", "reason": "Resolve the required dependencies or record the user's explicit waiver."}
+        elif check["state"] == "ready" and not dependency_contexts(project, phase, "preflights", role, repo, host):
+            check = {"state": "preflight_required", "reason": "Run the dependency check before starting phase work."}
+    return {**check, "dependency_blockers": blockers}
+
+
+def waive_dependency(args, project):
+    if not args.reason.strip():
+        raise ValueError("Record why the user explicitly approved this waiver.")
+    if args.name == "specify":
+        raise ValueError("Spec Kit is required for Coding and cannot be waived.")
+    active = dependency_contexts(project, args.phase, "blockers")
+    matching = [target for target, failures in active.items() if args.name in failures]
+    if not matching:
+        raise ValueError("Only a dependency currently blocking this phase can be waived.")
+    project.setdefault("dependency_waivers", {}).setdefault(str(args.phase), {})[args.name] = args.reason.strip()
+    for target in matching:
+        failures = project["blockers"][target]
+        failures.pop(args.name)
+        if not failures:
+            project["blockers"].pop(target)
 
 
 def choose_design(args, project):
@@ -229,6 +312,7 @@ def choose_design(args, project):
     design["handoff"] = args.handoff
     if args.route == "figma" and not args.handoff:
         raise ValueError("A Figma design handoff artifact is required.")
+    design["pending_figma"] = project["platforms"][:] if args.route == "figma" else []
     pending(project, 2, "waiting" if args.route == "figma" else "in_progress")
 
 
@@ -247,6 +331,8 @@ def import_figma(args, project):
         targets = ["all"]
     for target in targets:
         project["design"]["figma"][target] = args.url
+    pending_targets = set(project["design"].get("pending_figma", []))
+    project["design"]["pending_figma"] = sorted(pending_targets | set(targets))
     pending(project, 2, "waiting")
 
 
@@ -265,8 +351,10 @@ def record_design(args, project):
             "artifact": args.artifact,
             "figma": (project["design"]["figma"].get(platform) or project["design"]["figma"].get("all")) if mode == "figma" else None,
         }
+    pending_targets = set(project["design"].get("pending_figma", []))
+    project["design"]["pending_figma"] = sorted(pending_targets - set(targets) - {"all"})
     invalidate_platforms(project, targets)
-    if all(project["design"]["approved"].get(p) for p in project["platforms"]):
+    if not project["design"]["pending_figma"] and all(project["design"]["approved"].get(p) for p in project["platforms"]):
         complete(project, 2, args.artifact)
 
 
@@ -288,6 +376,32 @@ def configure_code(args, project):
         coding["previous_feature"] = previous
         invalidate_platforms(project, [args.platform])
     coding.update(repo=str(repo), integration=args.integration, feature=feature.as_posix())
+
+
+def validate_brief(artifact, directory, workspace):
+    path = Path(artifact).expanduser()
+    paths = (path,) if path.is_absolute() else (directory / path, workspace / path)
+    brief = next((item for item in paths if item.is_file()), None)
+    if not brief or brief.suffix.casefold() != ".md":
+        raise ValueError("An existing Markdown brief is required for Phase 1 approval.")
+    text = unicodedata.normalize("NFC", brief.read_text(encoding="utf-8"))
+    text = re.sub(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", "", text, flags=re.MULTILINE | re.DOTALL)
+    headings = list(BRIEF_HEADING.finditer(text))
+    present = set()
+    for index, heading in enumerate(headings):
+        raw = heading.group(1)
+        key = re.search(r"<!--\s*aps:([a-z]+)\s*-->", raw)
+        label = re.sub(r"<!--.*?-->", "", raw).strip().casefold()
+        section = key.group(1) if key else next(
+            (name for name, labels in BRIEF_SECTIONS.items() if label in labels), None
+        )
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+        body = re.sub(r"<!--.*?-->", "", text[heading.end():end], flags=re.DOTALL)
+        if section in BRIEF_SECTIONS and any(char.isalnum() for char in body):
+            present.add(section)
+    missing = [name.title() for name in BRIEF_SECTIONS if name not in present]
+    if missing:
+        raise ValueError("The brief is missing section content: " + ", ".join(missing))
 
 
 def record(args, project):
@@ -419,10 +533,12 @@ def dependencies(args, project):
         raise ValueError("Unsupported optional phase skill: " + ", ".join(sorted(unexpected)))
     applicable = {}
     failures = {}
+    waivers = project.get("dependency_waivers", {}).get(str(args.phase), {})
+    waived = {}
     baseline = RELEASE_SKILLS[args.role] if args.phase == 4 and args.role else PHASE_SKILLS[args.phase]
     for name in dict.fromkeys((*baseline, *args.skill)):
         location = skill_locations(name, (repo, workspace))
-        if not location and args.install and name in registry:
+        if not location and args.install and name in registry and name not in waivers:
             source = dependency_source(registry[name])
             error = execute(["npx", "skills", "add", source, "--skill", name, "-a", HOSTS[args.host], "-y"], repo)
             if error:
@@ -439,7 +555,7 @@ def dependencies(args, project):
         tools.append("maestro")
     for name in tools:
         location = shutil.which(name)
-        if name == "agent-reach" and not location and args.install and args.setup_agent_reach:
+        if name == "agent-reach" and not location and args.install and args.setup_agent_reach and name not in waivers:
             error = execute(["uv", "tool", "install", "https://github.com/Panniantong/Agent-Reach/releases/download/v1.6.2/agent-reach.zip"], workspace)
             if error:
                 failures[name] = error
@@ -447,7 +563,7 @@ def dependencies(args, project):
                 str(Path.home() / ".local/bin/agent-reach") if (Path.home() / ".local/bin/agent-reach").is_file() else None
             )
         if location and name == "agent-reach" and name not in failures:
-            if args.install and args.setup_agent_reach and not (Path.home() / ".agent-reach" / "config.yaml").exists():
+            if args.install and args.setup_agent_reach and name not in waivers and not (Path.home() / ".agent-reach" / "config.yaml").exists():
                 error = execute([location, "setup"], workspace)
                 if error:
                     failures[name] = error
@@ -460,11 +576,17 @@ def dependencies(args, project):
         elif name not in failures:
             failures[name] = "Tool unavailable. Use the documented installation procedure and recheck."
     target = f"{args.phase}:{args.role or 'all'}:{args.host}:{repo}"
+    project.setdefault("preflight_hosts", {})[str(args.phase)] = args.host
+    for name in failures.keys() & waivers.keys():
+        waived[name] = {"reason": waivers[name], "failure": failures.pop(name)}
+    project.setdefault("preflights", {})
     if failures:
+        project["preflights"].pop(target, None)
         project["blockers"][target] = failures
     else:
         project["blockers"].pop(target, None)
-    return {"phase": args.phase, "ready": not failures, "resolved": applicable, "blockers": failures}
+        project["preflights"][target] = True
+    return {"phase": args.phase, "ready": not failures, "resolved": applicable, "blockers": failures, "waived": waived}
 
 
 def command(args):
@@ -473,17 +595,17 @@ def command(args):
     path, project = get_project(args)
     action = args.command
     if action == "status":
-        return {"directory": str(path.parent), "project": project, "readiness": {i: readiness(project, i) for i in range(1, 6)}}
+        checks = {i: dependency_gate(args, project, i, readiness(project, i)) for i in range(1, 6)}
+        return {"directory": str(path.parent), "project": project, "readiness": checks}
     if action in {"run", "next"}:
         phase = args.phase if action == "run" else project.get("draft", {}).get("phase")
         if action == "next" and not phase:
             phase = next((i for i in range(1, 6) if entry(project, i)["state"] != "complete"), 0)
         if not phase:
             return {"state": "complete", "directory": str(path.parent), "project": project}
-        check = readiness(project, phase, getattr(args, "platform", None))
+        check = dependency_gate(args, project, phase, readiness(project, phase, args.platform, args.role, args.build))
         return {
             "phase": phase, **check, "directory": str(path.parent), "project": project,
-            "dependency_blockers": dependency_blockers(project, phase),
         }
     if action == "design":
         choose_design(args, project)
@@ -492,11 +614,23 @@ def command(args):
     elif action == "configure-code":
         configure_code(args, project)
     elif action == "record":
+        role, repo, host = phase_context(args, project, args.phase)
+        blockers = dependency_contexts(project, args.phase, "blockers", role, repo, host)
+        if blockers:
+            names = sorted({name for failures in blockers.values() for name in failures})
+            raise ValueError("Required dependencies are blocked: " + ", ".join(names))
+        waivers = project.get("dependency_waivers", {}).get(str(args.phase), {})
+        if (args.phase == 1 or waivers) and not dependency_contexts(project, args.phase, "preflights", role, repo, host):
+            raise ValueError("Recheck phase dependencies before recording the artifact or approval.")
+        if args.phase == 1:
+            validate_brief(args.artifact, path.parent, Path(args.workspace).expanduser().resolve())
         record(args, project)
         if project.get("draft", {}).get("phase") == args.phase:
             project.pop("draft")
     elif action == "update":
         project["draft"] = {"phase": args.phase, "change": args.change}
+    elif action == "waive-dependency":
+        waive_dependency(args, project)
     elif action == "choices":
         for key in ("mode", "scope"):
             value = getattr(args, key)
@@ -522,13 +656,20 @@ def parse_args():
     init_parser.add_argument("--scope", choices=("mvp", "full"))
     init_parser.add_argument("--host", choices=HOSTS, default="codex")
     init_parser.add_argument("--platform", action="append", choices=PLATFORMS, default=[])
-    for action in ("status", "next"):
-        sub.add_parser(action)
+    sub.add_parser("status").add_argument("--host", choices=HOSTS)
+    next_parser = sub.add_parser("next")
+    next_parser.add_argument("--role", choices=RELEASE_SKILLS)
+    next_parser.add_argument("--platform", choices=PLATFORMS)
+    next_parser.add_argument("--build")
+    next_parser.add_argument("--host", choices=HOSTS)
     for action in ("run", "update", "record", "deps"):
         item = sub.add_parser(action)
         item.add_argument("phase", type=int, choices=range(1, 6))
         if action == "run":
             item.add_argument("--platform", choices=PLATFORMS)
+            item.add_argument("--role", choices=RELEASE_SKILLS)
+            item.add_argument("--build")
+            item.add_argument("--host", choices=HOSTS)
         elif action == "update":
             item.add_argument("change", nargs="?", default="")
         elif action == "record":
@@ -537,6 +678,7 @@ def parse_args():
             item.add_argument("--platform", choices=PLATFORMS)
             item.add_argument("--platforms", nargs="+", choices=PLATFORMS)
             item.add_argument("--build")
+            item.add_argument("--host", choices=HOSTS)
             item.add_argument("--kind", choices=("qa", "listing", "release", "published"))
         else:
             item.add_argument("--host", required=True, choices=HOSTS)
@@ -545,6 +687,10 @@ def parse_args():
             item.add_argument("--skill", action="append", default=[])
             for flag in ("install", "setup-agent-reach", "maestro", "research"):
                 item.add_argument(f"--{flag}", action="store_true")
+    waiver = sub.add_parser("waive-dependency")
+    waiver.add_argument("phase", type=int, choices=range(1, 6))
+    waiver.add_argument("name")
+    waiver.add_argument("--reason", required=True)
     design = sub.add_parser("design")
     design.add_argument("route", choices=("studio", "figma"))
     design.add_argument("--wireframe", required=True)
