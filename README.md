@@ -4,15 +4,57 @@ AppStudio is an agent plugin for taking a mobile product from a raw idea to rese
 
 ## Install
 
-Replace OWNER with the GitHub repository owner after publishing the repository. These installs use GitHub as the distribution source.
+Install from the [AppStudio GitHub repository](https://github.com/tudv-konnichiwa/AppStudio). Use the copy icon in the upper-right corner of a code block.
 
-| Host | Install | Start in chat |
-| --- | --- | --- |
-| Claude Code | `claude plugin marketplace add OWNER/AppStudio` then `claude plugin install appstudio@appstudio` | `/appstudio:aps init` |
-| Codex | `codex plugin marketplace add OWNER/AppStudio` then `codex plugin add appstudio@appstudio` (or select AppStudio in the desktop Plugins Directory) | `$aps init` |
-| Antigravity | `agy plugin install https://github.com/OWNER/AppStudio` | `/aps init` |
+### Claude Code
 
-From a local checkout, use `claude --plugin-dir /path/to/AppStudio`, add `/path/to/AppStudio` as a Codex marketplace, or run `agy plugin install /path/to/AppStudio`. Codex may need a new workspace session to discover the project agents registered by the first init. Run commands in the workspace where you want project data stored, rather than in the plugin cache.
+Run in your terminal:
+
+```bash
+claude plugin marketplace add tudv-konnichiwa/AppStudio
+claude plugin install appstudio@appstudio
+```
+
+Open your project workspace in Claude Code and start in chat:
+
+```text
+/appstudio:aps init
+```
+
+### Codex
+
+Run in your terminal:
+
+```bash
+codex plugin marketplace add tudv-konnichiwa/AppStudio
+codex plugin add appstudio@appstudio
+```
+
+You can also select AppStudio in the desktop Plugins Directory after adding the marketplace. Open your project workspace in Codex and start in chat:
+
+```text
+$aps init
+```
+
+Codex may need a new workspace session to discover the project agents registered by the first init.
+
+### Google Antigravity
+
+Run in your terminal:
+
+```bash
+agy plugin install https://github.com/tudv-konnichiwa/AppStudio
+```
+
+Open your project workspace in Antigravity and start in chat:
+
+```text
+/aps init
+```
+
+### Test from a local checkout
+
+Use `claude --plugin-dir /path/to/AppStudio`, add the checkout with `codex plugin marketplace add /path/to/AppStudio`, or run `agy plugin install /path/to/AppStudio`. Start the skill from the workspace where you want project data to be stored.
 
 AppStudio needs Python 3.9 or newer. Project skills are checked as needed. Missing external skills use the Skills CLI and the project's lockfile. Public discovery uses Agent Reach 1.6.2, installed from the upstream GitHub release with uv; its setup can affect your local tool profile. Coding uses GitHub Spec Kit in each native code repository. AppStudio uses existing Figma access or an export supplied by you.
 
