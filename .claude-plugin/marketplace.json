@@ -1,0 +1,14 @@
+{
+  "name": "appstudio",
+  "owner": {
+    "name": "AppStudio"
+  },
+  "plugins": [
+    {
+      "name": "appstudio",
+      "source": "./",
+      "description": "Take mobile products from discovery and design through Spec Kit delivery, release, and growth."
+    }
+  ],
+  "description": "AppStudio plugins for mobile product development."
+}

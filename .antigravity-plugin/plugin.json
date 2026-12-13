@@ -1,0 +1,14 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "appstudio",
+  "version": "0.1.0",
+  "description": "Take mobile products from discovery and design through Spec Kit delivery, release, and growth.",
+  "displayName": "AppStudio",
+  "suggestedPrompts": [
+    "/aps init",
+    "/aps status"
+  ],
+  "author": {
+    "name": "AppStudio"
+  }
+}

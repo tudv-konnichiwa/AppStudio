@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "appstudio",
+  "version": "0.1.0",
+  "description": "Take mobile products from discovery and design through Spec Kit delivery, release, and growth.",
+  "author": {
+    "name": "AppStudio"
+  }
+}

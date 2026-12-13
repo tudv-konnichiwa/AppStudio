@@ -1,0 +1,32 @@
+{
+  "competitor-analysis": {
+    "source": "assimovt/productskills",
+    "ref": "66f9cee5868d6daf9cf106b4a74090428d6fa83e"
+  },
+  "ui-ux-pro-max": {
+    "source": "nextlevelbuilder/ui-ux-pro-max-skill"
+  },
+  "design-taste-frontend": {
+    "source": "Leonxlnx/taste-skill",
+    "ref": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+    "path": "skills/taste-skill"
+  },
+  "swiftui-expert-skill": {
+    "source": "AvdLee/SwiftUI-Agent-Skill"
+  },
+  "edge-to-edge": {
+    "source": "android/skills"
+  },
+  "adaptive": {
+    "source": "android/skills"
+  },
+  "play-policy-insights": {
+    "source": "android/skills"
+  },
+  "app-launch": {
+    "source": "appeeky/aso-skills"
+  },
+  "metadata-optimization": {
+    "source": "appeeky/aso-skills"
+  }
+}
